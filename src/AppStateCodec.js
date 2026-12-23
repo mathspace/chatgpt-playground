@@ -85,3 +85,11 @@ export const hashEncode = (v) => {
   }
   return h;
 };
+
+// Keep the field expected by legacy endpoints. If a link has both fields,
+// match the Responses adapter so editing or clearing the limit is unambiguous.
+export function normalizeTokenLimit({ max_completion_tokens, max_tokens, ...rest }) {
+  if (max_completion_tokens != null) return { ...rest, max_completion_tokens };
+  if (max_tokens != null) return { ...rest, max_tokens };
+  return rest;
+}
