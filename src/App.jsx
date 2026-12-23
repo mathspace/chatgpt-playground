@@ -221,6 +221,8 @@ export default function App() {
   const [stopReason, setStopReason] = useState('');
   const [usageStats, setUsageStats] = useState(null);
   const apiType = OpenAI.normalizeAPIType(state.api_type);
+  // Older endpoints may require max_tokens. Check for the key so clearing
+  // and retyping the limit keeps the same field when we save the settings.
   const tokenLimitField = Object.hasOwn(state.openai_payload, "max_tokens")
     ? "max_tokens"
     : "max_completion_tokens";
