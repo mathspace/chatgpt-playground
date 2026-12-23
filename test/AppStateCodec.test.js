@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { gzip as pakoGzip } from "pako";
-import { hashDecode, hashEncode } from "../src/AppStateCodec.js";
+import {
+  hashDecode,
+  hashEncode,
+  normalizeTokenLimit,
+} from "../src/AppStateCodec.js";
 import {
   chatCompletionsAPI,
   normalizeAPIType,
@@ -125,6 +129,24 @@ describe("share-link API compatibility", () => {
     assert.throws(
       () => hashEncode(oversized),
       /Shared state is too large/
+    );
+  });
+});
+
+describe("imported token limits", () => {
+  test("discards a conflicting legacy limit when importing a completion limit", () => {
+    const payload = normalizeTokenLimit({
+      max_completion_tokens: 1500,
+      max_tokens: 400,
+      verbosity: "medium",
+    });
+    assert.deepEqual(payload, { max_completion_tokens: 1500, verbosity: "medium" });
+  });
+
+  test("keeps legacy links usable with endpoints that expect max_tokens", () => {
+    assert.deepEqual(
+      normalizeTokenLimit({ max_completion_tokens: null, max_tokens: 400 }),
+      { max_tokens: 400 }
     );
   });
 });

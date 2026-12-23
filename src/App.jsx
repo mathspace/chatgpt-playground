@@ -17,6 +17,7 @@ import LogitBiasSet from './LogitBias.jsx';
 import { APIEndpointModal } from './APIEndpointModal.jsx';
 import { ResponseFormatSelector } from './ResponseFormatSelector.jsx';
 import { codeRunnerFuncDefined, mergeCodeRunnerFuncDef } from './CodeRunner.jsx';
+import { normalizeTokenLimit } from './AppStateCodec.js';
 import { applyResponseDelta } from './ResponseState.js';
 
 // Converts the ad-hoc state format of pre-react version to official OpenAI's
@@ -87,7 +88,7 @@ export default function App() {
     openai_payload: {
       ...(() => {
         try {
-          return JSON.parse(defaultSettings);
+          return normalizeTokenLimit(JSON.parse(defaultSettings));
         } catch (e) {
           return baseDefaultSetting;
         }
@@ -174,6 +175,7 @@ export default function App() {
       const autorun = s.autorun || false;
       // Remove autorun from the state so that we don't save it.
       delete s.autorun;
+      s.openai_payload = normalizeTokenLimit(s.openai_payload);
       validateState(s);
       unvalidatedSetState(s);
       if (autorun) {
@@ -219,6 +221,11 @@ export default function App() {
   const [stopReason, setStopReason] = useState('');
   const [usageStats, setUsageStats] = useState(null);
   const apiType = OpenAI.normalizeAPIType(state.api_type);
+  // Older endpoints may require max_tokens. Check for the key so clearing
+  // and retyping the limit keeps the same field when we save the settings.
+  const tokenLimitField = Object.hasOwn(state.openai_payload, "max_tokens")
+    ? "max_tokens"
+    : "max_completion_tokens";
   const showSamplingControls =
     apiType === OpenAI.chatCompletionsAPI ||
     OpenAI.supportsResponsesSamplingControls(
@@ -431,7 +438,8 @@ export default function App() {
               model: state.openai_payload.model,
               temperature: state.openai_payload.temperature,
               top_p: state.openai_payload.top_p,
-              max_tokens: state.openai_payload.max_tokens,
+              [tokenLimitField]: state.openai_payload[tokenLimitField],
+              verbosity: state.openai_payload.verbosity,
               presence_penalty: state.openai_payload.presence_penalty,
               frequency_penalty: state.openai_payload.frequency_penalty,
               stream: state.openai_payload.stream,
@@ -479,11 +487,11 @@ export default function App() {
         />
       </> : null}
 
-      <label>Max. Tokens<InfoLabel href="max_tokens" apiType={apiType} /></label>
+      <label>Max. Tokens<InfoLabel href={tokenLimitField} apiType={apiType} /></label>
       <NumberInput
         placeholder="Infinite"
-        number={state.openai_payload.max_tokens}
-        setNumber={v => setPayloadKey('max_tokens', v)}
+        number={state.openai_payload[tokenLimitField]}
+        setNumber={v => setPayloadKey(tokenLimitField, v)}
       />
 
       <ResponseFormatSelector
@@ -518,6 +526,18 @@ export default function App() {
         effort={state.openai_payload.reasoning_effort}
         setEffort={v => setPayloadKey('reasoning_effort', v)}
       />
+
+      <label htmlFor="verbosity">Verbosity<InfoLabel href="verbosity" apiType={apiType} /></label>
+      <select
+        id="verbosity"
+        value={state.openai_payload.verbosity ?? ""}
+        onChange={e => setPayloadKey("verbosity", e.target.value || undefined)}
+      >
+        <option value="">Default</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
 
       {apiType === OpenAI.chatCompletionsAPI ? <>
         <label>Stop sequences<InfoLabel href="stop" /></label>

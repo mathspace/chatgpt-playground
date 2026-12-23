@@ -13,7 +13,9 @@ export const useHash = () => {
 
   const updateHash = useCallback(
     (newHash, replace) => {
-      if (newHash !== hash) {
+      // replaceState does not fire hashchange, so hash still holds the
+      // imported value when the user reverts a setting.
+      if (newHash !== window.location.hash.slice(1)) {
         if (replace) {
           window.history.replaceState(null, null, '#' + newHash);
         } else {
@@ -21,7 +23,7 @@ export const useHash = () => {
         }
       }
     },
-    [hash]
+    []
   );
 
   return [hash, updateHash];
