@@ -8,8 +8,10 @@ import {
 } from "../src/AppStateCodec.js";
 import {
   chatCompletionsAPI,
+  chatTokenLimitField,
   normalizeAPIType,
   responsesAPI,
+  savedTokenLimitField,
 } from "../src/OpenAIRequest.js";
 
 function sessionState(apiType) {
@@ -141,6 +143,23 @@ describe("imported token limits", () => {
       verbosity: "medium",
     });
     assert.deepEqual(payload, { max_completion_tokens: 1500, verbosity: "medium" });
+  });
+
+  test("editing on o3 and reloading preserves the original custom model field", () => {
+    for (const field of ["max_tokens", "max_completion_tokens"]) {
+      const payload = normalizeTokenLimit({ model: "custom", [field]: 400 });
+      payload.model = "o3";
+      assert.equal(chatTokenLimitField(payload), "max_completion_tokens");
+      payload[savedTokenLimitField(payload)] = null;
+      const link = hashEncode({ openai_payload: payload });
+      const restored = normalizeTokenLimit(hashDecode(link).openai_payload);
+      assert.equal(restored[savedTokenLimitField(restored)] ?? undefined, undefined);
+
+      restored.model = "custom";
+      restored[savedTokenLimitField(restored)] = 900;
+      assert.deepEqual(restored, { model: "custom", [field]: 900 });
+      assert.equal(chatTokenLimitField(restored), field);
+    }
   });
 
   test("keeps legacy links usable with endpoints that expect max_tokens", () => {

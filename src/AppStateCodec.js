@@ -91,5 +91,8 @@ export const hashEncode = (v) => {
 export function normalizeTokenLimit({ max_completion_tokens, max_tokens, ...rest }) {
   if (max_completion_tokens != null) return { ...rest, max_completion_tokens };
   if (max_tokens != null) return { ...rest, max_tokens };
+  // JSON drops undefined. A null completion limit remembers the field
+  // across a reload without asking either API to apply a limit.
+  if (max_completion_tokens === null) return { ...rest, max_completion_tokens: null };
   return rest;
 }

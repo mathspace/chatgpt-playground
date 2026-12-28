@@ -221,11 +221,7 @@ export default function App() {
   const [stopReason, setStopReason] = useState('');
   const [usageStats, setUsageStats] = useState(null);
   const apiType = OpenAI.normalizeAPIType(state.api_type);
-  // Older endpoints may require max_tokens. Check for the key so clearing
-  // and retyping the limit keeps the same field when we save the settings.
-  const tokenLimitField = Object.hasOwn(state.openai_payload, "max_tokens")
-    ? "max_tokens"
-    : "max_completion_tokens";
+  const tokenLimitField = OpenAI.savedTokenLimitField(state.openai_payload);
   const showSamplingControls =
     apiType === OpenAI.chatCompletionsAPI ||
     OpenAI.supportsResponsesSamplingControls(
@@ -487,11 +483,11 @@ export default function App() {
         />
       </> : null}
 
-      <label>Max. Tokens<InfoLabel href={tokenLimitField} apiType={apiType} /></label>
+      <label>Max. Tokens<InfoLabel href={OpenAI.chatTokenLimitField(state.openai_payload)} apiType={apiType} /></label>
       <NumberInput
         placeholder="Infinite"
-        number={state.openai_payload[tokenLimitField]}
-        setNumber={v => setPayloadKey(tokenLimitField, v)}
+        number={state.openai_payload[tokenLimitField] ?? undefined}
+        setNumber={value => setPayloadKey(tokenLimitField, value ?? null)}
       />
 
       <ResponseFormatSelector
