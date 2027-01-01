@@ -9,10 +9,12 @@ export function normalizeAPIType(apiType) {
   return apiType || chatCompletionsAPI;
 }
 
+function baseModelName(model) {
+  return /^ft:([^:]+):/.exec(model)?.[1] ?? model ?? "";
+}
+
 export function supportsResponsesSamplingControls(model, reasoningEffort) {
-  const configuredName = model || "";
-  const fineTunedBase = /^ft:([^:]+):/.exec(configuredName)?.[1];
-  const modelName = fineTunedBase || configuredName;
+  const modelName = baseModelName(model);
   const reasoningModel =
     /^(?:gpt-5(?:[.-]|$)|o[1-9](?:-|$))/.test(modelName);
   if (!reasoningModel) {
@@ -93,8 +95,31 @@ export function isResponsesMetadataCarrier(message) {
   );
 }
 
+// Old links without a limit used max_tokens on the first edit. A null
+// max_completion_tokens remembers that field when the input is empty.
+export function savedTokenLimitField(payload) {
+  if (payload.max_completion_tokens != null) return "max_completion_tokens";
+  if (payload.max_tokens != null) return "max_tokens";
+  return payload.max_completion_tokens === null ? "max_completion_tokens" : "max_tokens";
+}
+
+// A link or default can outlive a model selection. Only change the field
+// on the outgoing request so switching back preserves legacy endpoints.
+export function chatTokenLimitField(payload) {
+  if (/^(?:gpt-[56]|o[1-9])(?:[.-]|$)/.test(baseModelName(payload.model))) {
+    return "max_completion_tokens";
+  }
+  return savedTokenLimitField(payload);
+}
+
 function prepareChatCompletionsPayload(payload) {
   const prepared = clone(payload);
+  const limit = payload.max_completion_tokens ?? payload.max_tokens;
+  delete prepared.max_tokens;
+  delete prepared.max_completion_tokens;
+  if (limit != null) {
+    prepared[chatTokenLimitField(payload)] = limit;
+  }
   prepared.messages = withoutEmptySystemMessage(prepared.messages)
     .filter((message) => !isResponsesMetadataCarrier(message))
     .map((message) => {
@@ -441,7 +466,7 @@ export function translateToResponsesPayload(payload) {
 
   const maxOutputTokens =
     source.max_completion_tokens ?? source.max_tokens;
-  if (maxOutputTokens !== undefined) {
+  if (maxOutputTokens != null) {
     translated.max_output_tokens = maxOutputTokens;
   }
 

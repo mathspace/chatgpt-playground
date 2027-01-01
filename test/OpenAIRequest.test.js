@@ -617,6 +617,51 @@ describe("Chat Completions request contract", () => {
     ]);
   });
 
+  test("chooses the token limit for the selected model without changing the link", async () => {
+    const sent = [];
+    globalThis.fetch = async (_, { body }) => {
+      const { model, messages, n, ...settings } = JSON.parse(body);
+      sent.push(settings);
+      return jsonResponse({ choices: [] });
+    };
+
+    const payload = { model: "gpt-4o", messages: [], max_tokens: 400 };
+    for (const model of ["gpt-4o", "o3", "gpt-5.2", "gpt-6-luna", "gpt-4o"]) {
+      payload.model = model;
+      await createRequest({ apiKey: "test-key", payload, dataCallback() {} }).send();
+    }
+    assert.deepEqual(sent, [
+      { max_tokens: 400 },
+      { max_completion_tokens: 400 },
+      { max_completion_tokens: 400 },
+      { max_completion_tokens: 400 },
+      { max_tokens: 400 },
+    ]);
+  });
+
+  test("sends at most one limit and omits an empty limit on both APIs", async () => {
+    const sent = [];
+    globalThis.fetch = async (_, { body }) => {
+      const { model, messages, n, ...settings } = JSON.parse(body);
+      sent.push(settings);
+      return jsonResponse({ choices: [] });
+    };
+    for (const limits of [
+      { max_tokens: 400, max_completion_tokens: 1500 },
+      { max_completion_tokens: null },
+      { max_tokens: null },
+    ]) {
+      const payload = { model: "custom", messages: [], ...limits };
+      await createRequest({
+        apiKey: "test-key", payload, dataCallback() {},
+        completionURL: "https://chat.example.test/v1/chat/completions",
+      }).send();
+      const response = translateToResponsesPayload(payload);
+      assert.equal(response.max_output_tokens, limits.max_completion_tokens ?? undefined);
+    }
+    assert.deepEqual(sent, [{ max_completion_tokens: 1500 }, {}, {}]);
+  });
+
   test("continues to request streamed usage", async () => {
     let body;
     globalThis.fetch = async (_url, options) => {

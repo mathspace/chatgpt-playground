@@ -85,3 +85,14 @@ export const hashEncode = (v) => {
   }
   return h;
 };
+
+// Prefer max_completion_tokens over max_tokens. If a link has both (1500
+// and 400, for example), discard 400 so clearing 1500 leaves no limit.
+export function normalizeTokenLimit({ max_completion_tokens, max_tokens, ...rest }) {
+  if (max_completion_tokens != null) return { ...rest, max_completion_tokens };
+  if (max_tokens != null) return { ...rest, max_tokens };
+  // JSON drops undefined. A null completion limit remembers the field
+  // across a reload without asking either API to apply a limit.
+  if (max_completion_tokens === null) return { ...rest, max_completion_tokens: null };
+  return rest;
+}
